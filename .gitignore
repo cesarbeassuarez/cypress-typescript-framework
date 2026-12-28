@@ -156,3 +156,10 @@ allure-results/
 allure-report/
 allure-history.jsonl
 .allure/
+
+# Salida del pipeline de CI (post 16)
+site/
+.cypress-exit-code
+
+# Borradores locales, no van al repo
+Claude outputs/

@@ -1,0 +1,69 @@
+# ─────────────────────────────────────────────────────────
+# Mismo pipeline que .github/workflows/cypress.yml, en Bitbucket.
+#
+# Tres diferencias que no se traducen 1 a 1:
+#
+#  1. Browser: los runners de GitHub traen Edge preinstalado.
+#     Acá uso la imagen cypress/browsers, que trae Chrome y las
+#     libs de sistema. El binario de Cypress lo baja npm ci.
+#
+#  2. Suite en rojo: si el step falla, no puedo contar con que los
+#     reportes queden guardados. Por eso guardo el exit code, dejo
+#     que el step termine bien, y fallo en un segundo step.
+#
+#  3. Trend de Allure: acá no se acumula. Un cache de Bitbucket no
+#     se actualiza mientras exista (se renueva una vez por semana),
+#     así que el historial quedaría congelado. El Trend vive solo
+#     en GitHub, en la rama gh-pages.
+#
+# Variables a cargar en Repository settings > Repository variables:
+# CYPRESS_user, CYPRESS_password, CYPRESS_apiUser, CYPRESS_apiPassword
+# ─────────────────────────────────────────────────────────
+
+image: cypress/browsers:latest
+
+definitions:
+  caches:
+    # Cacheo ~/.npm y no node_modules, porque npm ci borra
+    # node_modules antes de instalar.
+    npm: ~/.npm
+    cypress-binary: ~/.cache/Cypress
+
+  steps:
+    - step: &suite
+        name: Suite E2E + reportes
+        caches:
+          - npm
+          - cypress-binary
+        script:
+          - npm ci
+          - export CY_BROWSER=chrome
+          - npm run report || echo $? > .cypress-exit-code
+          - mkdir -p site
+          - cp cypress/reports/allure-single.html site/allure.html
+          - cp cypress/reports/mochawesome-index.html site/mochawesome.html
+        artifacts:
+          - site/**
+          - .cypress-exit-code
+
+    - step: &resultado
+        name: Resultado de la suite
+        script:
+          - |
+            if [ -f .cypress-exit-code ]; then
+              echo "La suite terminó con exit code $(cat .cypress-exit-code): hay tests en rojo."
+              echo "Los reportes están en los artifacts del step anterior."
+              exit 1
+            fi
+            echo "Suite en verde."
+
+pipelines:
+  default:
+    - step: *suite
+    - step: *resultado
+
+  custom:
+    # Corrida manual desde la UI de Bitbucket.
+    manual:
+      - step: *suite
+      - step: *resultado

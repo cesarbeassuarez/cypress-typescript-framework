@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { defineConfig } from 'cypress'
 import ExcelJS from 'exceljs'
 // @ts-ignore - cypress-on-fix no trae tipos propios
@@ -71,7 +72,8 @@ export default defineConfig({
         resultsDir: 'allure-results',
         environmentInfo: {
           Framework: 'Cypress + TypeScript',
-          Navegador: 'Edge',
+          // En CI el browser puede ser otro (ver scripts/report.js).
+          Navegador: process.env.CY_BROWSER || 'edge',
           AUT: 'demo.serenity.is',
           API: 'restful-booker.herokuapp.com',
         },

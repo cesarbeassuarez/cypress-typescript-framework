@@ -1,0 +1,186 @@
+name: Cypress E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Botón "Run workflow" en la pestaña Actions.
+  workflow_dispatch:
+  # Corrida semanal: lunes 08:00 Argentina (UTC-3).
+  # Sirve para dos cosas: detectar que el demo se cayó o cambió,
+  # y alimentar el Trend de Allure aunque no haya pushes.
+  schedule:
+    - cron: '0 11 * * 1'
+
+# Si pusheo dos veces seguidas, cancelo la corrida anterior:
+# no tiene sentido pagar minutos por un commit ya pisado.
+concurrency:
+  group: cypress-${{ github.ref }}
+  cancel-in-progress: true
+
+# Por defecto el GITHUB_TOKEN es read-only. Necesito escritura
+# para pushear el reporte a la rama gh-pages.
+permissions:
+  contents: write
+
+jobs:
+  e2e:
+    name: Suite E2E + reportes
+    # Versión fija: con ubuntu-latest el entorno cambia solo
+    # cuando GitHub mueve la etiqueta.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Dos descargas pesadas: los paquetes de npm (~/.npm) y el binario
+      # de Cypress (~/.cache/Cypress, que se baja aparte).
+      #
+      # Uso restore + save por separado y no actions/cache (ni el
+      # `cache: npm` de setup-node) porque esos guardan recién al final
+      # y solo si el job terminó en verde. Este job termina en rojo a
+      # propósito, así que no guardarían nunca.
+      - name: Restaurar cache de npm y Cypress
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            cypress-${{ runner.os }}-
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar instalación de Cypress
+        run: npx cypress verify
+
+      - name: Guardar cache de npm y Cypress
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      # ─────────────────────────────────────────────────────────
+      # El Trend de Allure vive en allure-history.jsonl, que está
+      # en .gitignore. Si no lo restauro, cada corrida arranca sin
+      # historial y el gráfico de tendencia muestra una sola barra.
+      #
+      # Lo leo de la rama gh-pages (no de la URL pública de Pages)
+      # para no depender de que el deploy anterior ya haya propagado.
+      # ─────────────────────────────────────────────────────────
+      - name: Restaurar historial de Allure
+        run: |
+          # ls-remote devuelve 2 cuando la rama no existe. Cualquier otro
+          # error corta el job: si siguiera sin historial, al publicar
+          # pisaría el que ya está guardado.
+          rc=0
+          git ls-remote --exit-code --heads origin gh-pages > /dev/null || rc=$?
+          if [ "$rc" -eq 2 ]; then
+            echo "Sin historial previo: es la primera corrida en CI."
+          elif [ "$rc" -ne 0 ]; then
+            exit "$rc"
+          else
+            git fetch --depth=1 origin gh-pages
+            git show FETCH_HEAD:allure-history.jsonl > allure-history.jsonl
+            echo "Historial restaurado: $(wc -l < allure-history.jsonl) corridas previas."
+          fi
+
+      # ─────────────────────────────────────────────────────────
+      # cypress.env.json está en .gitignore (tiene credenciales),
+      # así que en CI no existe. Los secretos entran como variables
+      # de entorno con prefijo CYPRESS_: Cypress les saca el prefijo
+      # y quedan disponibles en cy.env('user'), cy.env('password'), etc.
+      #
+      # Los nombres tienen que coincidir con las claves de
+      # cypress.env.example.json.
+      # ─────────────────────────────────────────────────────────
+      - name: Correr suite + generar reportes
+        run: npm run report
+        env:
+          CY_BROWSER: edge
+          CYPRESS_user: ${{ secrets.SERENITY_USER }}
+          CYPRESS_password: ${{ secrets.SERENITY_PASSWORD }}
+          CYPRESS_apiUser: ${{ secrets.API_USER }}
+          CYPRESS_apiPassword: ${{ secrets.API_PASSWORD }}
+
+      # El step de arriba termina en rojo a propósito. El Excel hace de
+      # resultado esperado y 3 datos no coinciden con los de la app. Lo
+      # detectan 2 tests (post 9), así que el pipeline se ve como se vería
+      # con un bug real.
+      #
+      # Por eso lo que sigue va con `!cancelled()`: tiene que correr aunque
+      # la suite falle. No uso `always()` porque también corre cuando la
+      # corrida se cancela, y publicaría un reporte a medio armar.
+
+      - name: Armar el sitio del reporte
+        id: sitio
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p site
+          cp cypress/reports/allure-single.html site/allure.html
+          cp cypress/reports/mochawesome-index.html site/mochawesome.html
+          cp allure-history.jsonl site/allure-history.jsonl
+          cat > site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="es">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Cypress + TypeScript — Reportes</title>
+            <style>
+              body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 4rem auto; padding: 0 1.5rem; line-height: 1.6; }
+              a { display: block; padding: 1rem 1.25rem; margin: .75rem 0; border: 1px solid #d0d7de; border-radius: 8px; text-decoration: none; color: inherit; }
+              a:hover { border-color: #0969da; }
+              small { color: #656d76; }
+            </style>
+          </head>
+          <body>
+            <h1>Cypress + TypeScript</h1>
+            <p><small>Última corrida en CI. Reporte generado automáticamente en cada push a <code>main</code>.</small></p>
+            <a href="./allure.html"><strong>Allure</strong><br><small>Dashboard completo, con tendencia entre corridas</small></a>
+            <a href="./mochawesome.html"><strong>Mochawesome</strong><br><small>HTML autocontenido, con capturas embebidas</small></a>
+            <p><small><a href="https://github.com/cesarbeassuarez/cypress-typescript-framework" style="display:inline;border:0;padding:0">Repositorio</a></small></p>
+          </body>
+          </html>
+          HTML
+          ls -lh site/
+
+      - name: Subir reportes como artifacts
+        if: ${{ !cancelled() && steps.sitio.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: reportes-${{ github.run_number }}
+          path: site/
+          retention-days: 30
+
+      # Solo publico desde main. En los PR me alcanza con el artifact:
+      # así una rama en desarrollo no pisa el reporte "oficial".
+      - name: Publicar en GitHub Pages
+        if: ${{ !cancelled() && steps.sitio.outcome == 'success' && github.ref == 'refs/heads/main' }}
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          publish_branch: gh-pages
+          # force_orphan borra el historial de commits de gh-pages en cada
+          # push. El historial del Trend no se pierde porque allure-history.jsonl
+          # se restaura y se vuelve a publicar como archivo, pero la rama no
+          # crece indefinidamente con HTMLs de 5 MB.
+          force_orphan: true
+          user_name: github-actions[bot]
+          user_email: github-actions[bot]@users.noreply.github.com
+          commit_message: 'Reporte de la corrida #${{ github.run_number }}'
