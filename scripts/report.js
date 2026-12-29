@@ -30,9 +30,8 @@ const clean = (dir) => {
 
 const run = (command) => spawnSync(command, { stdio: 'inherit', shell: true })
 
-// En local uso Edge. En CI lo inyecto por variable de entorno:
-// GitHub Actions tiene Edge preinstalado, la imagen de Docker que uso
-// en Bitbucket trae Chrome.
+// Edge por defecto, en local y en CI. Con CY_BROWSER puedo correr
+// la suite en otro browser sin tocar el script.
 const browser = process.env.CY_BROWSER || 'edge'
 
 // 1. Limpio lo de esta corrida. OJO: NO borro allure-history.jsonl —
