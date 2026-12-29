@@ -115,7 +115,7 @@ Each entry represents a real development iteration. Full context on decisions an
 | 13 | [API testing con cy.request: GET, POST, auth, chaining y schema validation](https://cesarbeassuarez.dev/cypress-api-testing-cy-request/) | 13 Sep 2026 |
 | 14 | [Variables de entorno: de Cypress.env() a cy.env() y Cypress.expose()](https://cesarbeassuarez.dev/cypress-variables-de-entorno-cy-env-expose/) | 19 Sep 2026 |
 | 15 | [Reportes con Mochawesome y Allure](https://cesarbeassuarez.dev/cypress-reportes-mochawesome-allure/) | Sep 2026 |
-| 16 | [CI/CD con GitHub Actions, y 21 tests en rojo sin haber tocado el código](https://cesarbeassuarez.dev/cypress-cicd-github-actions-reporte-github-pages/) | Dec 2026 |
+| 16 | [CI/CD con GitHub Actions, y 21 tests en rojo sin haber tocado el código](https://cesarbeassuarez.dev/cypress-cicd-github-actions/) | Dec 2026 |
 
 ## 🔄 Selenium vs Playwright vs Cypress: differences found in these frameworks
 
