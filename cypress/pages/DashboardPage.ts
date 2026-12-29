@@ -1,3 +1,5 @@
+import { ClientesPage } from './ClientesPage'
+
 export class DashboardPage {
     private title = 'h1'
     private sidebar = '#s_sidebar_menu1'
@@ -40,5 +42,7 @@ export class DashboardPage {
     irAClientes() {
         cy.get(this.sidebar).contains('Northwind').click()
         cy.get(this.sidebar).contains('Clientes').click()
+        // Los tests trabajan sobre la grilla, que ya no es la vista por defecto.
+        new ClientesPage().verTabla()
     }
 }

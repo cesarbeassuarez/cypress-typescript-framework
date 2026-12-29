@@ -11,16 +11,25 @@ describe('cy.intercept — stubbing y mocking', () => {
         it('stub con fixture — la grilla muestra solo los 3 clientes fake', () => {
             cy.intercept('POST', customerListUrl, { fixture: 'clientes-stub.json' }).as('stubCustomers')
 
+            // La pantalla nueva abre sola el detalle del primer cliente. FAKE1 no
+            // existe en el servidor, así que la app muestra una alerta que tapa todo.
+            // Por eso también respondo ese pedido con datos fake.
+            cy.fixture('clientes-stub.json').then((stub) => {
+                cy.intercept('POST', '**/Services/Northwind/Customer/Retrieve', {
+                    body: { Entity: { ...stub.Entities[0], NoteList: [], Representatives: [] } }
+                })
+            })
+
             cy.login()
             dashboardPage.irAClientes()
             clientesPage.verificarVisible()
 
             cy.wait('@stubCustomers')
 
-            cy.get('.slick-row').should('have.length', 3)
-            cy.get('.slick-row').eq(0).should('contain.text', 'Empresa Stub Uno')
-            cy.get('.slick-row').eq(1).should('contain.text', 'Empresa Stub Dos')
-            cy.get('.slick-row').eq(2).should('contain.text', 'Empresa Stub Tres')
+            clientesPage.getGrillaFilas().should('have.length', 3)
+            clientesPage.getEmpresas().eq(0).should('contain.text', 'Empresa Stub Uno')
+            clientesPage.getEmpresas().eq(1).should('contain.text', 'Empresa Stub Dos')
+            clientesPage.getEmpresas().eq(2).should('contain.text', 'Empresa Stub Tres')
         })
 
         it('stub con respuesta vacía — la grilla no muestra registros', () => {
@@ -34,7 +43,7 @@ describe('cy.intercept — stubbing y mocking', () => {
 
             cy.wait('@stubEmpty')
 
-            cy.get('.slick-row').should('have.length', 0)
+            clientesPage.getGrillaFilas().should('have.length', 0)
         })
     })
 
@@ -55,7 +64,7 @@ describe('cy.intercept — stubbing y mocking', () => {
 
             cy.wait('@modifiedResponse')
 
-            cy.get('.slick-row').eq(0).should('contain.text', 'Empresa Modificada por Cypress')
+            clientesPage.getEmpresas().eq(0).should('contain.text', 'Empresa Modificada por Cypress')
         })
     })
 
@@ -74,7 +83,7 @@ describe('cy.intercept — stubbing y mocking', () => {
         
             cy.wait('@error500')
         
-            cy.get('.slick-row').should('have.length', 0)
+            clientesPage.getGrillaFilas().should('have.length', 0)
         })
 
         it('respuesta lenta — delay de 3 segundos', () => {
@@ -92,7 +101,7 @@ describe('cy.intercept — stubbing y mocking', () => {
             cy.wait('@slowResponse')
 
             // Después del delay, la grilla debería cargar normal
-            cy.get('.slick-row').should('have.length.greaterThan', 0)
+            clientesPage.getGrillaFilas().should('have.length.greaterThan', 0)
         })
 
         it('error de red — conexión cortada', () => {
@@ -110,7 +119,7 @@ describe('cy.intercept — stubbing y mocking', () => {
             cy.wait('@networkError')
 
             // Documentar qué pasa cuando la red se cae
-            cy.get('.slick-row').should('have.length', 0)
+            clientesPage.getGrillaFilas().should('have.length', 0)
         })
     })
 

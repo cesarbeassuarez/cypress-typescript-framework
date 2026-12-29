@@ -26,9 +26,9 @@ describe('Módulo Clientes — grilla y navegación', () => {
         })
 
         it('la grilla muestra las columnas esperadas', () => {
-            const columnasEsperadas = ['ID', 'Nombre de la empresa', 'Nombre de contacto', 'Título de contacto', 'País', 'Ciudad']
+            const columnasEsperadas = ['ID', 'Nombre de la empresa', 'Nombre del contacto', 'Cargo del contacto', 'País', 'Ciudad']
             columnasEsperadas.forEach((columna) => {
-                cy.get('.slick-header-column').contains(columna).should('exist')
+                clientesPage.getColumnas().contains(columna).should('exist')
             })
         })
 
@@ -47,8 +47,7 @@ describe('Módulo Clientes — grilla y navegación', () => {
 
         it('el contador muestra 91 registros totales', () => {
             clientesPage.getContadorRegistros()
-                .should('contain', '91')
-                .and('contain', 'registros totales')
+                .should('contain', 'de 91 registros')
         })
 
         it('las filas en el DOM son menos que el total real (virtual scrolling)', () => {

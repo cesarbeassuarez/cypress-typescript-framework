@@ -1,10 +1,16 @@
 export class ClientesPage {
-    // Selectores base
-    private heading = '#GridDiv'
-    private searchBox = 'input.s-QuickSearchInput'
-    private newClientButton = '.s-Northwind-CustomerGrid .add-button'
+    // Rediseño de Serenity (lo detecté en dic. 2026): Clientes abre en una vista "Lista"
+    // y la grilla con columnas quedó detrás del botón "Tabla".
+    private botonVistaTabla = '.s-ProCustomersPage label[for$="_view_table"]'
+    private radioVistaTabla = '.s-ProCustomersPage input[id$="_view_table"]'
 
-    // Filtros
+    // Selectores base
+    private grilla = '.s-ProCustomerGrid'
+    private searchBox = 'input.s-QuickSearchInput'
+    private newClientButton = '.add-button'
+
+    // Filtros (ahora adentro de un panel desplegable)
+    private botonFiltros = '.s-ProCustomerGrid .quick-filters-toggle'
     private filtroPais = 'div.quick-filter-item[data-qffield="Country"]'
     private filtroCiudad = 'div.quick-filter-item[data-qffield="City"]'
     private contadorRegistros = 'span.slick-pg-stat'
@@ -14,11 +20,19 @@ export class ClientesPage {
     private headerEmpresa = 'div.slick-header-column[data-id="CompanyName"]'
 
     // Grilla
-    private grillaCanvas = 'div.sg-body.sg-main.grid-canvas'
-    private grillaFilas = 'div.slick-row'
+    // La grilla nueva tiene columnas fijas: cada cliente se dibuja como dos
+    // .slick-row, una en el panel fijo y otra en el que scrollea. Para no
+    // contar doble, tomo solo la fila que contiene la celda del ID (l0).
+    private grillaFilas = '.s-ProCustomerGrid div.slick-row:has(div.slick-cell.l0)'
+    private grillaColumnas = '.s-ProCustomerGrid .slick-header-column'
+
+    verTabla() {
+        cy.get(this.botonVistaTabla).click()
+        cy.get(this.radioVistaTabla).should('be.checked')
+    }
 
     verificarVisible() {
-        return cy.get(this.heading).should('be.visible')
+        return cy.get(this.grilla).should('be.visible')
     }
 
     getContadorRegistros() {
@@ -28,6 +42,26 @@ export class ClientesPage {
     getGrillaFilas() {
         return cy.get(this.grillaFilas)
     }
+
+    getColumnas() {
+        return cy.get(this.grillaColumnas)
+    }
+
+    getCeldaID(id: string) {
+        return cy.contains(`${this.grilla} div.slick-cell.l0`, id)
+    }
+
+    // Todas las celdas visibles de una columna, de arriba hacia abajo.
+    // Empresa a veces está en el panel fijo y a veces no, así que busco
+    // la celda en toda la grilla y no adentro de una fila.
+    getCeldasColumna(colIndex: number) {
+        return cy.get(`${this.grilla} div.slick-cell.l${colIndex}`)
+    }
+
+    getEmpresas() {
+        return this.getCeldasColumna(1)
+    }
+
     ordenarPorID() {
         cy.get(this.headerID).click()
     }
@@ -41,15 +75,24 @@ export class ClientesPage {
     }
     
     getPrimerValorColumna(colIndex: number) {
-        return cy.get(this.grillaFilas).first().find(`div.slick-cell.l${colIndex}`)
+        return this.getCeldasColumna(colIndex).first()
+    }
+
+    abrirFiltros() {
+        cy.get(this.botonFiltros).then(($boton) => {
+            if ($boton.attr('aria-expanded') !== 'true') cy.wrap($boton).click()
+        })
+        cy.get(this.filtroPais).should('be.visible')
     }
 
     filtrarPorPais(pais: string) {
+        this.abrirFiltros()
         cy.get(this.filtroPais).find('.select2-choice').click()
         cy.get('.select2-results').contains(pais).click()
     }
     
     filtrarPorCiudad(ciudad: string) {
+        this.abrirFiltros()
         cy.get(this.filtroCiudad).find('.select2-choice').click()
         cy.get('.select2-results').contains(ciudad).click()
     }
@@ -75,12 +118,12 @@ export class ClientesPage {
      * Sin scroll, sin DOM, sin timings.
      */
     leerDatosDesdeSlickGrid(): Cypress.Chainable<Record<string, Record<string, string>>> {
-        cy.get('.s-CustomerGrid').should('be.visible')
-        cy.get('div.slick-row').should('exist')
+        this.verificarVisible()
+        this.getGrillaFilas().should('exist')
     
         return cy.window().then((win: any) => {
-            const el = win.document.querySelector('.s-CustomerGrid')
-            if (!el) throw new Error('Container .s-CustomerGrid no encontrado')
+            const el = win.document.querySelector(this.grilla)
+            if (!el) throw new Error(`Container ${this.grilla} no encontrado`)
     
             const widget = win.Serenity.tryGetWidget(el)
             if (!widget?.slickGrid) throw new Error('SlickGrid instance no encontrada')

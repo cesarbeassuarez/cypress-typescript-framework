@@ -37,7 +37,7 @@ describe('Módulo Clientes — interacciones con la grilla', () => {
             clientesPage.filtrarPorPais('Argentina')
             clientesPage.getContadorRegistros().should('contain', '3')
             clientesPage.getPrimerIDVisible().should('exist')
-            cy.get('div.slick-row').should('have.length', 3)
+            clientesPage.getGrillaFilas().should('have.length', 3)
         })
 
         it('filtro combinado: Argentina + Buenos Aires = 3', () => {

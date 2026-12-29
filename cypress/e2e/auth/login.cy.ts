@@ -63,7 +63,7 @@ describe('Serenity.is Login Page', () => {
         it('should find the login button by text', () => {
             loginPage.visit()
             cy.contains('Iniciar sesión').should('be.visible')
-            cy.contains('¿Olvidaste tu contraseña?').should('be.visible')
+            cy.contains('¿Olvidó su contraseña?').should('be.visible')
             cy.contains('Google').should('be.visible')
         })
 
